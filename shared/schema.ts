@@ -22,9 +22,33 @@ export const searchEngineSchema = z.object({
   name: z.string(),
   enabled: z.boolean(),
   rankingType: z.enum(["organic", "local", "both"]),
+  timeFrame: z.enum(["h", "d", "w", "m"]).default("w"),
 });
 
 export type SearchEngine = z.infer<typeof searchEngineSchema>;
+
+export const timeFrameOptions = [
+  { value: "h", label: "Past Hour" },
+  { value: "d", label: "Past 24 Hours" },
+  { value: "w", label: "Past Week" },
+  { value: "m", label: "Past Month" },
+];
+
+export const rankingResultSchema = z.object({
+  keyword: z.string(),
+  keywordId: z.string(),
+  websitePosition: z.number().nullable(),
+  competitorPositions: z.record(z.string(), z.number().nullable()),
+  topResults: z.array(z.object({
+    position: z.number(),
+    title: z.string(),
+    link: z.string(),
+    snippet: z.string().optional(),
+  })),
+  checkedAt: z.string(),
+});
+
+export type RankingResult = z.infer<typeof rankingResultSchema>;
 
 export const keywordSchema = z.object({
   id: z.string(),
@@ -73,7 +97,7 @@ export const projectFormSchema = z.object({
 export type ProjectFormData = z.infer<typeof projectFormSchema>;
 
 export const defaultSearchEngines: SearchEngine[] = [
-  { id: "google", name: "Google", enabled: true, rankingType: "organic" },
+  { id: "google", name: "Google", enabled: true, rankingType: "organic", timeFrame: "w" },
 ];
 
 export const countries = [

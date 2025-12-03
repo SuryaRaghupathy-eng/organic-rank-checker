@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useParams, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   Globe, 
   MapPin, 
@@ -17,7 +18,9 @@ import {
   Calendar,
   Clock,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  Loader2,
+  RefreshCw
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -44,9 +47,18 @@ import {
   Area,
   AreaChart
 } from "recharts";
-import type { Project } from "@shared/schema";
-import { countries, timezones } from "@shared/schema";
+import type { Project, RankingResult } from "@shared/schema";
+import { countries, timezones, timeFrameOptions } from "@shared/schema";
 import { SiGoogle } from "react-icons/si";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+interface RankingResponse {
+  projectId: string;
+  timeFrame: string;
+  results: RankingResult[];
+  checkedAt: string;
+}
 
 function hashString(str: string): number {
   let hash = 0;
@@ -116,7 +128,15 @@ function PositionBadge({ current, previous }: { current: number; previous: numbe
   );
 }
 
-function RankBadge({ rank }: { rank: number }) {
+function RankBadge({ rank }: { rank: number | null }) {
+  if (rank === null || rank >= 100) {
+    return (
+      <span className="inline-flex h-7 items-center justify-center rounded-md px-2 text-xs font-medium bg-muted text-muted-foreground">
+        Not found
+      </span>
+    );
+  }
+  
   let colorClass = "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
   if (rank <= 3) {
     colorClass = "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
@@ -135,9 +155,34 @@ function RankBadge({ rank }: { rank: number }) {
 
 export default function Dashboard() {
   const { id } = useParams<{ id: string }>();
+  const { toast } = useToast();
+  const [rankingResults, setRankingResults] = useState<RankingResult[] | null>(null);
+  const [lastChecked, setLastChecked] = useState<string | null>(null);
 
   const { data: project, isLoading } = useQuery<Project>({
     queryKey: ["/api/projects", id],
+  });
+
+  const checkRankingsMutation = useMutation({
+    mutationFn: async (projectId: string) => {
+      const response = await apiRequest("POST", `/api/projects/${projectId}/check-rankings`);
+      return response.json() as Promise<RankingResponse>;
+    },
+    onSuccess: (data) => {
+      setRankingResults(data.results);
+      setLastChecked(data.checkedAt);
+      toast({
+        title: "Rankings Updated",
+        description: `Successfully checked ${data.results.length} keyword${data.results.length !== 1 ? "s" : ""} via Serper API.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to check rankings",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   if (isLoading) {
@@ -171,13 +216,28 @@ export default function Dashboard() {
     );
   }
 
-  const rankingData = generateDeterministicRankingData(project.keywords || []);
+  const hasRealData = rankingResults !== null && rankingResults.length > 0;
+  
+  const rankingData = hasRealData 
+    ? rankingResults.map((r) => ({
+        id: r.keywordId,
+        keyword: r.keyword,
+        currentRank: r.websitePosition || 100,
+        previousRank: r.websitePosition || 100,
+        searchVolume: 0,
+        type: "organic" as const,
+        competitorPositions: r.competitorPositions,
+        topResults: r.topResults,
+      }))
+    : generateDeterministicRankingData(project.keywords || []);
+  
   const chartData = generateDeterministicChartData(project.id);
   const countryName = countries.find((c) => c.code === project.country)?.name || project.country;
   const timezoneName = timezones.find((t) => t.value === project.timezone)?.label || project.timezone;
   
-  const avgPosition = rankingData.length > 0 
-    ? Math.round(rankingData.reduce((acc, kw) => acc + kw.currentRank, 0) / rankingData.length)
+  const rankedKeywords = rankingData.filter((kw) => kw.currentRank <= 100);
+  const avgPosition = rankedKeywords.length > 0 
+    ? Math.round(rankedKeywords.reduce((acc, kw) => acc + kw.currentRank, 0) / rankedKeywords.length)
     : 0;
   
   const top10Count = rankingData.filter((kw) => kw.currentRank <= 10).length;
@@ -186,7 +246,10 @@ export default function Dashboard() {
     ? Math.round((top10Count / rankingData.length) * 100) 
     : 0;
 
-  const rankingType = project.searchEngines?.find(e => e.id === "google")?.rankingType || "organic";
+  const googleEngine = project.searchEngines?.find(e => e.id === "google");
+  const rankingType = googleEngine?.rankingType || "organic";
+  const timeFrame = googleEngine?.timeFrame || "w";
+  const timeFrameLabel = timeFrameOptions.find(t => t.value === timeFrame)?.label || "Past Week";
 
   return (
     <div className="flex min-h-screen flex-col bg-muted/30" data-testid="page-dashboard">
@@ -203,10 +266,18 @@ export default function Dashboard() {
             </Link>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-2" data-testid="button-refresh">
-              <Clock className="h-4 w-4" />
-              Last updated: Just now
-            </Button>
+            {lastChecked && (
+              <Badge variant="outline" className="gap-1">
+                <Clock className="h-3 w-3" />
+                {new Date(lastChecked).toLocaleTimeString()}
+              </Badge>
+            )}
+            {hasRealData && (
+              <Badge variant="secondary" className="gap-1">
+                <RefreshCw className="h-3 w-3" />
+                Live Data
+              </Badge>
+            )}
             <ThemeToggle />
           </div>
         </div>
@@ -268,12 +339,28 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" data-testid="button-settings">
-                    Settings
-                  </Button>
-                  <Button size="sm" className="gap-1" data-testid="button-check-rankings">
-                    <Search className="h-4 w-4" />
-                    Check Rankings
+                  <Badge variant="outline" className="gap-1">
+                    <Clock className="h-3 w-3" />
+                    {timeFrameLabel}
+                  </Badge>
+                  <Button 
+                    size="sm" 
+                    className="gap-1" 
+                    onClick={() => checkRankingsMutation.mutate(project.id)}
+                    disabled={checkRankingsMutation.isPending || project.keywords.length === 0}
+                    data-testid="button-check-rankings"
+                  >
+                    {checkRankingsMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Checking...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="h-4 w-4" />
+                        Check Rankings
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>
@@ -458,7 +545,14 @@ export default function Dashboard() {
 
           <Card data-testid="card-keywords-table">
             <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
-              <CardTitle>Keyword Rankings</CardTitle>
+              <div>
+                <CardTitle>Keyword Rankings</CardTitle>
+                {!hasRealData && rankingData.length > 0 && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Showing sample data. Click "Check Rankings" for live Google results.
+                  </p>
+                )}
+              </div>
               <Badge variant="secondary">{rankingData.length} keywords</Badge>
             </CardHeader>
             <CardContent>
@@ -472,11 +566,16 @@ export default function Dashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[300px]">Keyword</TableHead>
-                      <TableHead className="text-center">Position</TableHead>
-                      <TableHead className="text-center">Change</TableHead>
+                      <TableHead className="w-[250px]">Keyword</TableHead>
+                      <TableHead className="text-center">Your Position</TableHead>
+                      {hasRealData && project.competitors?.filter(c => c.url).length > 0 && (
+                        project.competitors?.filter(c => c.url).map((comp, idx) => (
+                          <TableHead key={comp.id} className="text-center">
+                            <span className="text-xs">Competitor {idx + 1}</span>
+                          </TableHead>
+                        ))
+                      )}
                       <TableHead className="text-center">Type</TableHead>
-                      <TableHead className="text-right">Search Volume</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -486,9 +585,13 @@ export default function Dashboard() {
                         <TableCell className="text-center">
                           <RankBadge rank={kw.currentRank} />
                         </TableCell>
-                        <TableCell className="text-center">
-                          <PositionBadge current={kw.currentRank} previous={kw.previousRank} />
-                        </TableCell>
+                        {hasRealData && project.competitors?.filter(c => c.url).length > 0 && (
+                          project.competitors?.filter(c => c.url).map((comp) => (
+                            <TableCell key={comp.id} className="text-center">
+                              <RankBadge rank={(kw as any).competitorPositions?.[comp.url] ?? null} />
+                            </TableCell>
+                          ))
+                        )}
                         <TableCell className="text-center">
                           <Badge variant="outline" className="gap-1 capitalize">
                             {kw.type === "local" ? (
@@ -498,9 +601,6 @@ export default function Dashboard() {
                             )}
                             {kw.type}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-right text-muted-foreground">
-                          {kw.searchVolume.toLocaleString()}
                         </TableCell>
                       </TableRow>
                     ))}

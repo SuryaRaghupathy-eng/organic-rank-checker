@@ -1,8 +1,8 @@
-import { Check, Globe, MapPin } from "lucide-react";
+import { Check, Globe, MapPin, Clock } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
-import { type ProjectFormData, type SearchEngine } from "@shared/schema";
+import { type ProjectFormData, type SearchEngine, timeFrameOptions } from "@shared/schema";
 import { SiGoogle } from "react-icons/si";
 
 interface StepSearchEnginesProps {
@@ -19,6 +19,13 @@ export function StepSearchEngines({
   const updateRankingType = (rankingType: SearchEngine["rankingType"]) => {
     const updatedEngines = formData.searchEngines.map((engine) =>
       engine.id === "google" ? { ...engine, rankingType } : engine
+    );
+    updateFormData({ searchEngines: updatedEngines });
+  };
+
+  const updateTimeFrame = (timeFrame: SearchEngine["timeFrame"]) => {
+    const updatedEngines = formData.searchEngines.map((engine) =>
+      engine.id === "google" ? { ...engine, timeFrame } : engine
     );
     updateFormData({ searchEngines: updatedEngines });
   };
@@ -123,6 +130,44 @@ export function StepSearchEngines({
                 </div>
                 <span className="text-sm font-medium">Both</span>
               </Label>
+            </RadioGroup>
+          </div>
+
+          <div className="mt-6 pt-4 border-t space-y-3">
+            <Label className="text-sm font-medium flex items-center gap-2">
+              <Clock className="h-4 w-4" />
+              Time Frame
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Filter search results by time period
+            </p>
+            <RadioGroup
+              value={googleEngine.timeFrame || "w"}
+              onValueChange={(value) =>
+                updateTimeFrame(value as SearchEngine["timeFrame"])
+              }
+              className="grid grid-cols-2 gap-3 pt-2"
+            >
+              {timeFrameOptions.map((option) => (
+                <Label
+                  key={option.value}
+                  htmlFor={`timeframe-${option.value}`}
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-lg border-2 p-3 cursor-pointer transition-all hover-elevate",
+                    (googleEngine.timeFrame || "w") === option.value
+                      ? "border-primary bg-primary/5"
+                      : "border-border"
+                  )}
+                >
+                  <RadioGroupItem
+                    value={option.value}
+                    id={`timeframe-${option.value}`}
+                    className="sr-only"
+                    data-testid={`radio-timeframe-${option.value}`}
+                  />
+                  <span className="text-sm font-medium">{option.label}</span>
+                </Label>
+              ))}
             </RadioGroup>
           </div>
 

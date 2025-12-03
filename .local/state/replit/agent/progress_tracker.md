@@ -32,3 +32,17 @@
 [x] 9. Created sample project for demo
    - Pre-populated project with 8 keywords, 3 competitors
    - Accessible via "View Demo" button or /projects/demo-project/dashboard
+
+[x] 10. Integrated Serper API for real-time Google rankings
+   - Created backend endpoint `/api/projects/:id/check-rankings` 
+   - Added time frame selection (hour, day, week, month) to wizard
+   - Dashboard "Check Rankings" button fetches live Google data
+   - Shows your website position + competitor positions for each keyword
+   - Handles not-found keywords gracefully (shows "Not found")
+   - Time frame parameter (tbs) passed to Serper API
+
+## Future Enhancements
+- Store historical ranking data to show position changes over time
+- Add local pack results support for local ranking type
+- Implement scheduled automatic ranking checks
+- Persist ranking data to survive page refresh

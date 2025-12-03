@@ -1,0 +1,76 @@
+{
+    "searchParameters": {
+        "q": "Estate Agents in Rochester",
+        "gl": "gb",
+        "type": "search",
+        "tbs": "qdr:h",
+        "location": "United Kingdom",
+        "engine": "google"
+    },
+    "organic": [
+        {
+            "title": "Romney Marsh News & Sport, latest news from Kentish ...",
+            "link": "https://www.kentonline.co.uk/romney-marsh/",
+            "snippet": "© 2025 - KM Media Group Limited, Medway House Sir Thomas Longley Road, Medway City Estate, Rochester, ME2 4DU | 08528676 |. Close This site uses cookies. By ...",
+            "date": "46 minutes ago",
+            "position": 1
+        },
+        {
+            "title": "Judge denies crypto investor's late claim for $1M seized by ...",
+            "link": "https://masslawyersweekly.com/2025/12/03/crypto-forfeiture-late-claim-denied-boston-federal-court/",
+            "snippet": "A federal judge denied a Hong Kong investor's late claim to over $1M in seized cryptocurrency, citing missed deadlines and insufficient good-cause ...",
+            "date": "12 minutes ago",
+            "position": 2
+        },
+        {
+            "title": "National News, Weather, Sports, Breaking News",
+            "link": "https://thenationaldesk.com/",
+            "snippet": "The National Desk brings breaking news, investigative reports, and political coverage that no other national news organization is bold enough to attack.",
+            "date": "7 minutes ago",
+            "position": 3
+        },
+        {
+            "title": "NY1",
+            "link": "https://ny1.com/nyc/all-boroughs",
+            "snippet": "Get breaking news, weather alerts, live streaming video and more from NY1, Charter Spectrum's 24-hour news channel in New York City.",
+            "date": "52 minutes ago",
+            "position": 4
+        },
+        {
+            "title": "GMToday.com: Greater Milwaukee's Trusted News",
+            "link": "https://www.gmtoday.com/",
+            "snippet": "GMTODAY.com is Greater Milwaukee's trusted local news source for Ozaukee, Waukesha and Washington Counties since 1997. Current Conley Media newspaper ...",
+            "date": "3 minutes ago",
+            "position": 5
+        },
+        {
+            "title": "Finishing my master's, raising my son, and being my mom's ...",
+            "link": "https://www.aol.com/finishing-masters-raising-son-being-102302952.html",
+            "snippet": "Jennifer Cortes takes care of her 82-year-old father, Julio Rivera, who has COPD, diabetes and late-stage vascular dementia, at her home in Rochester, NY.",
+            "date": "46 minutes ago",
+            "position": 6
+        },
+        {
+            "title": "Illinois high school football: State playoff scores and schedule",
+            "link": "https://www.chicagotribune.com/2025/12/03/ihsa-football-state-playoff-pairings/",
+            "snippet": "State championship football games in Classes 1A-4A are being played Friday in Normal. The finals in Classes 5A-8A have been postponed.",
+            "date": "49 minutes ago",
+            "position": 7
+        },
+        {
+            "title": "Crime and Public Safety",
+            "link": "https://www.fox2detroit.com/tag/crime-publicsafety",
+            "snippet": "News related to crime and public safety.",
+            "date": "24 minutes ago",
+            "position": 8
+        },
+        {
+            "title": "Iconocast: Kamyar Alexander Katiraie - Headline News",
+            "link": "https://iconocast.com/",
+            "snippet": "The plaintiffs accused federal agents of “a pattern of extreme brutality.” Many agents have left the region, so lawyers said the suit was no longer needed.",
+            "date": "57 minutes ago",
+            "position": 9
+        }
+    ],
+    "credits": 1
+}
