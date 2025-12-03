@@ -74,10 +74,6 @@ export type ProjectFormData = z.infer<typeof projectFormSchema>;
 
 export const defaultSearchEngines: SearchEngine[] = [
   { id: "google", name: "Google", enabled: true, deviceType: "both" },
-  { id: "bing", name: "Bing", enabled: false, deviceType: "desktop" },
-  { id: "yahoo", name: "Yahoo", enabled: false, deviceType: "desktop" },
-  { id: "yandex", name: "Yandex", enabled: false, deviceType: "desktop" },
-  { id: "baidu", name: "Baidu", enabled: false, deviceType: "desktop" },
 ];
 
 export const countries = [
