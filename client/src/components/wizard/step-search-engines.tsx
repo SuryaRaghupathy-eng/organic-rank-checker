@@ -1,4 +1,4 @@
-import { Check, Monitor, Smartphone } from "lucide-react";
+import { Check, Globe, MapPin } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
@@ -16,9 +16,9 @@ export function StepSearchEngines({
 }: StepSearchEnginesProps) {
   const googleEngine = formData.searchEngines.find((e) => e.id === "google");
 
-  const updateDeviceType = (deviceType: SearchEngine["deviceType"]) => {
+  const updateRankingType = (rankingType: SearchEngine["rankingType"]) => {
     const updatedEngines = formData.searchEngines.map((engine) =>
-      engine.id === "google" ? { ...engine, deviceType } : engine
+      engine.id === "google" ? { ...engine, rankingType } : engine
     );
     updateFormData({ searchEngines: updatedEngines });
   };
@@ -54,59 +54,59 @@ export function StepSearchEngines({
 
           <div className="space-y-3">
             <Label className="text-sm font-medium">
-              Device Type
+              Ranking Type
             </Label>
             <p className="text-xs text-muted-foreground">
-              Choose which device types to track rankings for
+              Choose which type of rankings to track
             </p>
             <RadioGroup
-              value={googleEngine.deviceType}
+              value={googleEngine.rankingType}
               onValueChange={(value) =>
-                updateDeviceType(value as SearchEngine["deviceType"])
+                updateRankingType(value as SearchEngine["rankingType"])
               }
               className="grid grid-cols-3 gap-3 pt-2"
             >
               <Label
-                htmlFor="google-desktop"
+                htmlFor="google-organic"
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-lg border-2 p-4 cursor-pointer transition-all hover-elevate",
-                  googleEngine.deviceType === "desktop"
+                  googleEngine.rankingType === "organic"
                     ? "border-primary bg-primary/5"
                     : "border-border"
                 )}
               >
                 <RadioGroupItem
-                  value="desktop"
-                  id="google-desktop"
+                  value="organic"
+                  id="google-organic"
                   className="sr-only"
-                  data-testid="radio-google-desktop"
+                  data-testid="radio-google-organic"
                 />
-                <Monitor className="h-5 w-5" />
-                <span className="text-sm font-medium">Desktop</span>
+                <Globe className="h-5 w-5" />
+                <span className="text-sm font-medium">Organic</span>
               </Label>
               <Label
-                htmlFor="google-mobile"
+                htmlFor="google-local"
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-lg border-2 p-4 cursor-pointer transition-all hover-elevate",
-                  googleEngine.deviceType === "mobile"
+                  googleEngine.rankingType === "local"
                     ? "border-primary bg-primary/5"
                     : "border-border"
                 )}
               >
                 <RadioGroupItem
-                  value="mobile"
-                  id="google-mobile"
+                  value="local"
+                  id="google-local"
                   className="sr-only"
-                  data-testid="radio-google-mobile"
+                  data-testid="radio-google-local"
                 />
-                <Smartphone className="h-5 w-5" />
-                <span className="text-sm font-medium">Mobile</span>
+                <MapPin className="h-5 w-5" />
+                <span className="text-sm font-medium">Local</span>
               </Label>
               <Label
                 htmlFor="google-both"
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-lg border-2 p-4 cursor-pointer transition-all hover-elevate",
-                  googleEngine.deviceType === "both"
+                  googleEngine.rankingType === "both"
                     ? "border-primary bg-primary/5"
                     : "border-border"
                 )}
@@ -118,12 +118,29 @@ export function StepSearchEngines({
                   data-testid="radio-google-both"
                 />
                 <div className="flex gap-1">
-                  <Monitor className="h-4 w-4" />
-                  <Smartphone className="h-4 w-4" />
+                  <Globe className="h-4 w-4" />
+                  <MapPin className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-medium">Both</span>
               </Label>
             </RadioGroup>
+          </div>
+
+          <div className="mt-4 pt-4 border-t space-y-2">
+            <div className="flex items-start gap-2">
+              <Globe className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+              <div>
+                <p className="text-xs font-medium">Organic Rankings</p>
+                <p className="text-xs text-muted-foreground">Standard search results based on SEO</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
+              <div>
+                <p className="text-xs font-medium">Local Rankings</p>
+                <p className="text-xs text-muted-foreground">Location-based results (Google Maps, Local Pack)</p>
+              </div>
+            </div>
           </div>
         </div>
 

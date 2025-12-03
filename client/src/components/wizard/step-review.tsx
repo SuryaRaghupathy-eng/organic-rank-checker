@@ -1,46 +1,20 @@
-import { Pencil, Globe, Tag, Search, Users, Check } from "lucide-react";
+import { Pencil, Globe, Tag, Search, Users, Check, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { type ProjectFormData, countries, timezones } from "@shared/schema";
-import { SiGoogle, SiBaidu } from "react-icons/si";
+import { SiGoogle } from "react-icons/si";
 
 interface StepReviewProps {
   formData: ProjectFormData;
   goToStep: (step: number) => void;
 }
 
-function BingIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <path d="M5 3v16.5l4.75 2.5v-6.38l8.5-2.75L13 10.75V3z"/>
-    </svg>
-  );
-}
-
-function YahooIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <path d="M12 12.47l4.73-8.24h3.56L14.02 14.5V21h-4.04v-6.5L3.71 4.23h3.56L12 12.47z"/>
-    </svg>
-  );
-}
-
-function YandexIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <path d="M13.32 21V11.28c1.76-.72 3.18-2.62 3.18-5.27 0-3.38-2.13-5.01-5.48-5.01H7v20h2.87v-7.85h.58L14.41 21h3.4l-4.49-8.43v-.02zM9.87 10.96V3.58h1.36c1.9 0 3.12.95 3.12 3.3 0 2.82-1.54 4.08-3.72 4.08H9.87z"/>
-    </svg>
-  );
-}
-
-const engineIcons: Record<string, React.ReactNode> = {
-  google: <SiGoogle className="h-4 w-4" />,
-  bing: <BingIcon className="h-4 w-4" />,
-  yahoo: <YahooIcon className="h-4 w-4" />,
-  yandex: <YandexIcon className="h-4 w-4" />,
-  baidu: <SiBaidu className="h-4 w-4" />,
+const rankingTypeLabels: Record<string, string> = {
+  organic: "Organic",
+  local: "Local",
+  both: "Organic + Local",
 };
 
 export function StepReview({ formData, goToStep }: StepReviewProps) {
@@ -179,12 +153,23 @@ export function StepReview({ formData, goToStep }: StepReviewProps) {
                     key={engine.id}
                     className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2"
                   >
-                    {engineIcons[engine.id]}
+                    <SiGoogle className="h-4 w-4 text-[#4285F4]" />
                     <span className="font-medium">{engine.name}</span>
                     <Separator orientation="vertical" className="h-4" />
-                    <span className="text-sm text-muted-foreground capitalize">
-                      {engine.deviceType}
-                    </span>
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                      {engine.rankingType === "local" ? (
+                        <MapPin className="h-3.5 w-3.5" />
+                      ) : engine.rankingType === "organic" ? (
+                        <Globe className="h-3.5 w-3.5" />
+                      ) : (
+                        <>
+                          <Globe className="h-3.5 w-3.5" />
+                          <span>+</span>
+                          <MapPin className="h-3.5 w-3.5" />
+                        </>
+                      )}
+                      <span>{rankingTypeLabels[engine.rankingType]}</span>
+                    </div>
                   </div>
                 ))}
               </div>

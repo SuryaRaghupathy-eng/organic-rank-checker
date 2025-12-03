@@ -21,7 +21,7 @@ export const searchEngineSchema = z.object({
   id: z.string(),
   name: z.string(),
   enabled: z.boolean(),
-  deviceType: z.enum(["desktop", "mobile", "both"]),
+  rankingType: z.enum(["organic", "local", "both"]),
 });
 
 export type SearchEngine = z.infer<typeof searchEngineSchema>;
@@ -73,7 +73,7 @@ export const projectFormSchema = z.object({
 export type ProjectFormData = z.infer<typeof projectFormSchema>;
 
 export const defaultSearchEngines: SearchEngine[] = [
-  { id: "google", name: "Google", enabled: true, deviceType: "both" },
+  { id: "google", name: "Google", enabled: true, rankingType: "organic" },
 ];
 
 export const countries = [
