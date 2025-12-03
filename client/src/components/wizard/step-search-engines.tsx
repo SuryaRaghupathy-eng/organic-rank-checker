@@ -144,9 +144,6 @@ export function StepSearchEngines({
           </div>
         </div>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Rankings are tracked using Google Search results via Serper API
-        </p>
       </div>
     </div>
   );
