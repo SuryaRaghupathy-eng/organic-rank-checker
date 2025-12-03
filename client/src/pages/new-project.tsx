@@ -95,8 +95,12 @@ export default function NewProject() {
     if (step === 4) {
       formData.competitors.forEach((competitor) => {
         if (competitor.url) {
+          let urlToValidate = competitor.url.trim();
+          if (urlToValidate && !urlToValidate.startsWith("http://") && !urlToValidate.startsWith("https://")) {
+            urlToValidate = "https://" + urlToValidate;
+          }
           try {
-            new URL(competitor.url);
+            new URL(urlToValidate);
           } catch {
             newErrors[`competitor_${competitor.id}`] = "Invalid URL";
           }
@@ -119,7 +123,17 @@ export default function NewProject() {
     }
 
     if (currentStep === TOTAL_STEPS) {
-      const result = projectFormSchema.safeParse(formData);
+      const normalizedFormData = {
+        ...formData,
+        competitors: formData.competitors.map((c) => {
+          let url = c.url.trim();
+          if (url && !url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://" + url;
+          }
+          return { ...c, url };
+        }),
+      };
+      const result = projectFormSchema.safeParse(normalizedFormData);
       if (!result.success) {
         toast({
           title: "Validation error",
@@ -128,7 +142,7 @@ export default function NewProject() {
         });
         return;
       }
-      createProjectMutation.mutate(formData);
+      createProjectMutation.mutate(normalizedFormData);
     } else {
       setCurrentStep((prev) => Math.min(prev + 1, TOTAL_STEPS));
     }
