@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import NewProject from "@/pages/new-project";
 import ProjectSuccess from "@/pages/project-success";
+import Dashboard from "@/pages/dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -13,6 +14,7 @@ function Router() {
     <Switch>
       <Route path="/" component={NewProject} />
       <Route path="/projects/:id" component={ProjectSuccess} />
+      <Route path="/projects/:id/dashboard" component={Dashboard} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -98,11 +98,13 @@ export default function ProjectSuccess() {
           </Card>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Button size="lg" className="gap-2" data-testid="button-view-dashboard">
-              <BarChart3 className="h-5 w-5" />
-              View Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            <Link href={`/projects/${id}/dashboard`}>
+              <Button size="lg" className="gap-2" data-testid="button-view-dashboard">
+                <BarChart3 className="h-5 w-5" />
+                View Dashboard
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
             <Button variant="outline" size="lg" className="gap-2" data-testid="button-project-settings">
               <Settings className="h-5 w-5" />
               Project Settings

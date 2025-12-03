@@ -28,6 +28,34 @@ export class MemStorage implements IStorage {
   constructor() {
     this.users = new Map();
     this.projects = new Map();
+    
+    const sampleProject: Project = {
+      id: "demo-project",
+      name: "My Business Website",
+      websiteUrl: "https://mybusiness.com",
+      country: "US",
+      timezone: "America/New_York",
+      keywords: [
+        { id: "kw1", text: "local plumber services", category: "Services" },
+        { id: "kw2", text: "emergency plumbing repair", category: "Services" },
+        { id: "kw3", text: "water heater installation", category: "Products" },
+        { id: "kw4", text: "drain cleaning near me", category: "Local" },
+        { id: "kw5", text: "plumber reviews", category: "Brand" },
+        { id: "kw6", text: "24 hour plumber", category: "Services" },
+        { id: "kw7", text: "bathroom renovation contractor", category: "Services" },
+        { id: "kw8", text: "pipe repair service", category: "Services" },
+      ],
+      searchEngines: [
+        { id: "google", name: "Google", enabled: true, rankingType: "both" },
+      ],
+      competitors: [
+        { id: "comp1", url: "https://competitor1.com" },
+        { id: "comp2", url: "https://competitor2.com" },
+        { id: "comp3", url: "https://competitor3.com" },
+      ],
+      status: "active",
+    };
+    this.projects.set(sampleProject.id, sampleProject);
   }
 
   async getUser(id: string): Promise<User | undefined> {
