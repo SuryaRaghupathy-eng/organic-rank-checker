@@ -1,8 +1,8 @@
-# RankTracker - SEO Project Creation Dashboard
+# SEO Keyword Ranking Tracker
 
 ## Overview
 
-RankTracker is a comprehensive SEO rank tracking dashboard application that enables users to create and manage SEO tracking projects. The application features a multi-step wizard interface for configuring projects with keywords, search engines, competitors, and location settings. Built as a full-stack web application, it provides a streamlined workflow for setting up keyword tracking campaigns with an intuitive, form-based interface following Material Design principles with Linear-inspired refinement.
+An SEO keyword ranking tracker that allows users to check where their website ranks on Google for specific keywords. The application supports batch keyword tracking, historical comparisons across different time ranges, and provides visual analytics of ranking performance. Built with a modern React frontend powered by shadcn/ui components and an Express backend that integrates with the Serper API for Google search data.
 
 ## User Preferences
 
@@ -12,120 +12,94 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend Architecture
 
-**Framework & Build System**
-- React 18+ with TypeScript for type-safe component development
-- Vite as the build tool and development server, configured with custom middleware mode for Express integration
-- Wouter for client-side routing (lightweight alternative to React Router)
-- Path aliases configured for clean imports (@/, @shared/, @assets/)
+**Technology Stack**: React 18 with TypeScript, using Vite as the build tool and development server.
 
-**UI Component System**
-- Shadcn/ui component library with Radix UI primitives for accessible, headless components
-- Tailwind CSS for utility-first styling with extensive customization
-- Custom design tokens defined in CSS variables for theming (light/dark mode support)
-- Material Design approach with emphasis on form clarity and information hierarchy
-- Typography: Inter for UI text, JetBrains Mono for code/URLs
+**UI Framework**: shadcn/ui components built on Radix UI primitives with Tailwind CSS for styling. The design follows a "New York" style inspired by Linear and Stripe dashboards, emphasizing clean, data-focused interfaces with minimal visual noise.
 
-**State Management**
-- TanStack Query (React Query) for server state management and API caching
-- Local component state using React hooks for form data
-- Context API for theme management (ThemeProvider)
-- Form validation using Zod schemas with react-hook-form integration
+**State Management**: TanStack Query (React Query) for server state management with custom query client configuration. No global state management library is used - component state and React Query handle all state needs.
 
-**Key UI Patterns**
-- Multi-step wizard interface with progress indicator (5 steps total)
-- Progressive disclosure through step-by-step form completion
-- Real-time validation feedback
-- Toast notifications for user feedback
-- Responsive design with mobile-first approach
+**Routing**: Wouter for lightweight client-side routing (currently implements only home route and 404 page).
+
+**Form Handling**: React Hook Form with Zod resolver for validation, leveraging the shared schema definitions.
+
+**Design System**:
+- Typography: Inter font family from Google Fonts
+- Spacing: Consistent Tailwind units (2, 4, 6, 8, 12, 16)
+- Color scheme: CSS custom properties with automatic dark mode support
+- Component patterns: Card-based layouts, data tables, stat cards, form sections
+
+**Key Architectural Decisions**:
+- Single-page application with minimal routing to keep focus on core ranking functionality
+- Form-first design where users input keywords and website URL, then see results
+- Modular component structure with separation between presentational (UI) and functional (forms, data display) components
+- TypeScript path aliases (@/, @shared/, @assets/) for clean imports
 
 ### Backend Architecture
 
-**Server Framework**
-- Express.js as the HTTP server framework
-- Custom middleware for JSON body parsing with raw body preservation
-- HTTP server creation for potential WebSocket upgrade paths
-- Request logging middleware with timestamps and duration tracking
+**Technology Stack**: Node.js with Express, TypeScript, ESM modules.
 
-**API Design**
-- RESTful API endpoints following resource-based conventions
-- Routes organized under /api prefix
-- CRUD operations for projects resource
-- Schema validation using Zod with automatic error formatting
-- Consistent error handling with appropriate HTTP status codes
+**API Design**: RESTful API with primary endpoint `/api/rankings/check` for batch keyword checking. The backend acts as a proxy layer between the frontend and Serper API.
 
-**Data Layer Abstraction**
-- IStorage interface defining data access contract
-- MemStorage implementation for in-memory development/testing
-- Designed for easy swapping to persistent storage (Drizzle ORM configured)
-- Separation of business logic from storage implementation
+**Data Flow**:
+1. Frontend sends batch keyword request with website URL and time range options
+2. Backend validates input using shared Zod schemas
+3. For each keyword, backend makes parallel requests to Serper API
+4. Results are normalized (URL comparison, position extraction) and returned to frontend
+5. No persistent storage - all data is ephemeral for MVP
 
-**Build & Deployment**
-- Custom build script using esbuild for server bundling
-- Dependency allowlist strategy for reduced cold start times
-- Production build outputs to dist/ directory
-- Vite build for client assets served as static files
+**Key Architectural Decisions**:
+- Stateless backend design for simplicity and scalability
+- In-memory storage pattern (MemStorage class) allowing future database integration
+- Shared schema definitions between client and server prevent type drift
+- Build process bundles specific dependencies (allowlist) to reduce cold start times
+- Request logging middleware for debugging and monitoring
+
+**Build System**: Custom esbuild configuration that:
+- Bundles server code with selected dependencies
+- Builds client separately using Vite
+- Outputs to single dist directory for production deployment
 
 ### Data Storage Solutions
 
-**Database Configuration**
-- Drizzle ORM configured for PostgreSQL dialect
-- Neon Database serverless driver (@neondatabase/serverless) for cloud PostgreSQL
-- Schema-first approach with migrations directory structure
-- Database schema defined in shared/schema.ts for type sharing
+**Current Implementation**: In-memory storage using Map-based MemStorage class for user data (authentication scaffold).
 
-**Schema Design**
-- Users table: Authentication and user management
-- Projects table: Core project configuration with JSONB fields for flexible data
-- JSONB columns for complex data types (keywords, search engines, competitors, schedules)
-- UUID primary keys using PostgreSQL gen_random_uuid()
-- Zod schema validation integrated with database schema via drizzle-zod
+**Schema Definition**: Drizzle ORM with PostgreSQL dialect configured, though database is not currently provisioned. Schema includes:
+- Users table with UUID primary keys, username, password
+- TypeScript types generated from schema for type safety
 
-**Data Models**
-- User: id, username, password (authentication)
-- Project: id, name, websiteUrl, country, timezone, keywords[], searchEngines[], competitors[], schedules[]
-- Nested types: Keyword (id, text, category), SearchEngine (id, name, enabled, deviceType), Competitor (id, url)
+**Future Database Integration**: Architecture supports adding PostgreSQL via Drizzle ORM:
+- Schema already defined in shared/schema.ts
+- Connection configuration in drizzle.config.ts
+- Migration system ready via drizzle-kit
+- Storage interface (IStorage) abstracts database operations
+
+**Key Architectural Decisions**:
+- Schema-first approach using Drizzle with Zod validation
+- Separation of insert vs select types for data operations
+- Interface-based storage pattern allows swapping implementations
+- Currently stateless to minimize complexity, with clear path to persistence
 
 ### External Dependencies
 
-**UI Framework & Components**
-- React and React DOM for component rendering
-- Radix UI component primitives (20+ components: dialogs, dropdowns, tooltips, etc.)
-- Lucide React for iconography
-- class-variance-authority and clsx for dynamic className management
-- tailwind-merge for Tailwind class conflict resolution
+**Serper API**: Primary external service for Google search data.
+- Purpose: Fetch organic search results for keyword ranking analysis
+- Authentication: API key via SERPER_API_KEY environment variable
+- Features used: Standard search with optional time range filtering (week, month)
+- Data transformation: Raw search results parsed to extract position, title, snippet, URL
 
-**Forms & Validation**
-- react-hook-form for form state management
-- @hookform/resolvers for Zod integration
-- Zod for runtime type validation and schema definition
-- drizzle-zod for bridging database and validation schemas
+**shadcn/ui Component Library**: Extensive use of pre-built accessible components:
+- Radix UI primitives for complex interactions (dialogs, dropdowns, tooltips, etc.)
+- Tailwind CSS for styling with CSS custom properties for theming
+- Lucide React for consistent iconography
 
-**Data Fetching & State**
-- @tanstack/react-query for API calls and cache management
-- date-fns for date manipulation and formatting
+**Development Tools**:
+- Vite with HMR for development experience
+- Replit-specific plugins: cartographer, dev-banner, runtime error overlay
+- TypeScript for type safety across full stack
 
-**Database & ORM**
-- Drizzle ORM for type-safe database queries
-- @neondatabase/serverless for PostgreSQL connection
-- connect-pg-simple for session storage (if sessions are implemented)
-
-**Development Tools**
-- Vite for fast development builds and HMR
-- @vitejs/plugin-react for React Fast Refresh
-- @replit/vite-plugin-runtime-error-modal for error overlay
-- @replit/vite-plugin-cartographer and dev-banner for Replit integration
-- tsx for TypeScript execution in development
-- esbuild for production server bundling
-
-**Routing & Navigation**
-- wouter for lightweight client-side routing
-
-**Design System**
-- Tailwind CSS with PostCSS and Autoprefixer
-- Custom theme configuration with CSS variables
-- Shadcn/ui design system with "new-york" style variant
-
-**Build Configuration**
-- TypeScript with strict mode and ESNext module resolution
-- Path aliases for clean imports across client, server, and shared code
-- Bundler module resolution for compatibility with modern tools
+**Key Integration Decisions**:
+- Serper API chosen for cost-effective Google search access without direct Google API
+- Time range filtering implemented via Serper's `tbs` parameter
+- URL normalization (lowercase, protocol stripping) for reliable matching
+- Error handling with user-friendly toast notifications
+- No caching layer currently - each request hits Serper API fresh

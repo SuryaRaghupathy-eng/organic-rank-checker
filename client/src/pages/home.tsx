@@ -1,158 +1,121 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { BarChart3, History } from "lucide-react";
 import { Link } from "wouter";
-import { Plus, BarChart3, Globe, MapPin, ExternalLink, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { KeywordForm } from "@/components/keyword-form";
+import { RankingResults } from "@/components/ranking-results";
+import { StatsCards } from "@/components/stats-cards";
+import { SavedKeywords } from "@/components/saved-keywords";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { Project } from "@shared/schema";
-
-function ProjectCard({ project }: { project: Project }) {
-  const keywordCount = project.keywords?.length || 0;
-  const competitorCount = project.competitors?.filter(c => c.url).length || 0;
-  const searchEngine = project.searchEngines?.[0];
-  const rankingType = searchEngine?.rankingType || "organic";
-
-  const rankingTypeLabel = {
-    organic: "Organic",
-    local: "Local",
-    both: "Organic + Local",
-  }[rankingType];
-
-  return (
-    <Link href={`/projects/${project.id}/dashboard`}>
-      <Card 
-        className="hover-elevate cursor-pointer transition-all"
-        data-testid={`card-project-${project.id}`}
-      >
-        <CardHeader className="pb-2">
-          <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-lg font-semibold line-clamp-1">
-              {project.name}
-            </CardTitle>
-            <Badge variant="secondary" className="shrink-0">
-              {rankingTypeLabel}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span className="truncate">{project.websiteUrl}</span>
-          </div>
-          
-          <div className="flex items-center gap-4 text-sm">
-            <div className="flex items-center gap-1.5">
-              <Search className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>{keywordCount} keywords</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>{competitorCount} competitors</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3" />
-            <span>{project.country}</span>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
-
-function ProjectsSkeleton() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {[1, 2, 3].map((i) => (
-        <Card key={i}>
-          <CardHeader className="pb-2">
-            <Skeleton className="h-6 w-3/4" />
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/3" />
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="rounded-full bg-primary/10 p-4 mb-4">
-          <BarChart3 className="h-8 w-8 text-primary" />
-        </div>
-        <h3 className="text-xl font-semibold mb-2">No projects yet</h3>
-        <p className="text-muted-foreground mb-6 max-w-sm">
-          Create your first project to start tracking your website's Google rankings
-        </p>
-        <Link href="/new-project">
-          <Button size="lg" data-testid="button-add-first-project">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Your First Project
-          </Button>
-        </Link>
-      </CardContent>
-    </Card>
-  );
-}
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import type { BatchKeywordInput, RankingResult } from "@shared/schema";
 
 export default function Home() {
-  const { data: projects, isLoading } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+  const [results, setResults] = useState<RankingResult[]>([]);
+  const [compareEnabled, setCompareEnabled] = useState(false);
+  const { toast } = useToast();
+
+  const checkRankingsMutation = useMutation({
+    mutationFn: async (data: BatchKeywordInput) => {
+      const response = await apiRequest("POST", "/api/rankings/check", data);
+      const json = await response.json();
+      return json as RankingResult[];
+    },
+    onSuccess: (data) => {
+      setResults(data);
+      toast({
+        title: "Rankings Retrieved",
+        description: `Found rankings for ${data.length} keyword${data.length !== 1 ? "s" : ""}.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to check rankings. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
+
+  const handleSubmit = (data: BatchKeywordInput) => {
+    setCompareEnabled(data.compareEnabled || false);
+    checkRankingsMutation.mutate(data);
+  };
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold">
-              R
+      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <BarChart3 className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold">RankTracker</h1>
+                <p className="text-xs text-muted-foreground hidden sm:block">
+                  SEO Keyword Ranking Monitor
+                </p>
+              </div>
             </div>
-            <span className="text-xl font-semibold">RankTracker</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {projects && projects.length > 0 && (
-              <Link href="/new-project">
-                <Button data-testid="button-add-project">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Project
+            <div className="flex items-center gap-2">
+              <Link href="/history">
+                <Button variant="outline" size="sm" data-testid="link-history">
+                  <History className="h-4 w-4 mr-2" />
+                  History
                 </Button>
               </Link>
-            )}
-            <ThemeToggle />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Your Projects</h1>
-          <p className="text-muted-foreground">
-            Monitor your website rankings across Google search results
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="space-y-8">
+          <div className="space-y-2">
+            <h2 className="text-3xl font-semibold">Keyword Ranking Tracker</h2>
+            <p className="text-muted-foreground">
+              Track your website's position in Google search results and monitor ranking changes over time.
+            </p>
+          </div>
+
+          <KeywordForm
+            onSubmit={handleSubmit}
+            isLoading={checkRankingsMutation.isPending}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 space-y-6">
+              {(results.length > 0 || checkRankingsMutation.isPending) && (
+                <>
+                  {results.length > 0 && (
+                    <StatsCards results={results} compareEnabled={compareEnabled} />
+                  )}
+                  <RankingResults
+                    results={results}
+                    isLoading={checkRankingsMutation.isPending}
+                    compareEnabled={compareEnabled}
+                  />
+                </>
+              )}
+            </div>
+            <div className="lg:col-span-1">
+              <SavedKeywords />
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-border mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <p className="text-center text-sm text-muted-foreground">
+            Powered by Google Search API. Track your rankings with confidence.
           </p>
         </div>
-
-        {isLoading ? (
-          <ProjectsSkeleton />
-        ) : !projects || projects.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-        )}
-      </main>
+      </footer>
     </div>
   );
 }

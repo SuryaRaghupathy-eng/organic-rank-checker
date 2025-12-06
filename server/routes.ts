@@ -1,249 +1,288 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { batchKeywordSchema, insertSavedKeywordSchema, type RankingResult, type TimeFrame, type SerperSearchResponse } from "@shared/schema";
 import { storage } from "./storage";
-import { insertProjectSchema, type RankingResult } from "@shared/schema";
-import { z } from "zod";
 
 const SERPER_API_KEY = process.env.SERPER_API_KEY;
 
-interface SerperResult {
-  position: number;
-  title: string;
-  link: string;
-  snippet?: string;
-}
+async function searchSerper(keyword: string, timeFrame?: TimeFrame, country?: string): Promise<SerperSearchResponse> {
+  const payload: Record<string, string | number> = {
+    q: keyword,
+    num: 100,
+  };
 
-interface SerperResponse {
-  organic?: SerperResult[];
-  local?: { results?: SerperResult[] };
-}
+  if (timeFrame && timeFrame !== "none") {
+    payload.tbs = `qdr:${timeFrame}`;
+  }
 
-async function searchSerper(
-  query: string,
-  location: string,
-  countryCode: string,
-  timeFrame: string
-): Promise<SerperResponse> {
+  if (country) {
+    payload.gl = country;
+  }
+
+  console.log(`Serper API Request - Keyword: "${keyword}", TimeFrame: ${timeFrame}, Country: ${country}`);
+  console.log(`Payload: ${JSON.stringify(payload)}`);
+
   const response = await fetch("https://google.serper.dev/search", {
     method: "POST",
     headers: {
       "X-API-KEY": SERPER_API_KEY || "",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      q: query,
-      location: location,
-      gl: countryCode.toLowerCase(),
-      tbs: `qdr:${timeFrame}`,
-      num: 100,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
-    throw new Error(`Serper API error: ${response.statusText}`);
+    throw new Error(`Serper API error: ${response.status} ${response.statusText}`);
   }
 
-  return response.json();
-}
-
-function extractDomain(url: string): string {
-  try {
-    const parsed = new URL(url);
-    return parsed.hostname.replace(/^www\./, "");
-  } catch {
-    return url.replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+  const result = await response.json();
+  console.log(`Serper API Response - Results count: ${result.organic?.length || 0}`);
+  if (result.organic && result.organic.length > 0) {
+    console.log(`First 3 results: ${result.organic.slice(0, 3).map((r: any) => r.link).join(', ')}`);
   }
+  
+  return result;
 }
 
-function findPositionInResults(
-  results: SerperResult[],
-  targetDomain: string
-): number | null {
-  const normalizedTarget = extractDomain(targetDomain);
-  for (const result of results) {
-    const resultDomain = extractDomain(result.link);
-    if (resultDomain.includes(normalizedTarget) || normalizedTarget.includes(resultDomain)) {
-      return result.position;
+function normalizeUrl(url: string): string {
+  return url.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+function extractBaseDomain(url: string): string {
+  const normalized = normalizeUrl(url);
+  const domain = normalized.split("/")[0];
+  return domain.replace(/^www\./, "");
+}
+
+function findWebsitePosition(
+  searchResults: SerperSearchResponse,
+  websiteUrl: string
+): { position: number | null; title: string | null; snippet: string | null; foundUrl: string | null } {
+  const targetBaseDomain = extractBaseDomain(websiteUrl);
+  const organicResults = searchResults.organic || [];
+  
+  console.log(`Searching for domain: ${targetBaseDomain} in ${organicResults.length} results`);
+
+  for (let i = 0; i < organicResults.length; i++) {
+    const result = organicResults[i];
+    const resultBaseDomain = extractBaseDomain(result.link);
+    
+    if (
+      resultBaseDomain === targetBaseDomain ||
+      resultBaseDomain.endsWith("." + targetBaseDomain) ||
+      targetBaseDomain.endsWith("." + resultBaseDomain)
+    ) {
+      const position = result.position ?? (i + 1);
+      console.log(`Found match at position ${position}: ${result.link}`);
+      return {
+        position,
+        title: result.title,
+        snippet: result.snippet,
+        foundUrl: result.link,
+      };
     }
   }
-  return null;
+
+  console.log(`No match found for ${targetBaseDomain}`);
+  return { position: null, title: null, snippet: null, foundUrl: null };
 }
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.get("/api/projects", async (_req, res) => {
+  
+  app.post("/api/rankings/check", async (req, res) => {
     try {
-      const projects = await storage.getProjects();
-      res.json(projects);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch projects" });
-    }
-  });
-
-  app.get("/api/projects/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const project = await storage.getProject(id);
-      if (!project) {
-        return res.status(404).json({ error: "Project not found" });
-      }
-      res.json(project);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch project" });
-    }
-  });
-
-  app.post("/api/projects", async (req, res) => {
-    try {
-      const parseResult = insertProjectSchema.safeParse(req.body);
-      if (!parseResult.success) {
+      const validationResult = batchKeywordSchema.safeParse(req.body);
+      
+      if (!validationResult.success) {
         return res.status(400).json({
           error: "Validation failed",
-          details: parseResult.error.issues,
+          details: validationResult.error.errors,
         });
       }
 
-      const project = await storage.createProject(parseResult.data);
-      res.status(201).json(project);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to create project" });
-    }
-  });
+      const { keywords, websiteUrl, country, timeFrame } = validationResult.data;
 
-  app.patch("/api/projects/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const existingProject = await storage.getProject(id);
-      if (!existingProject) {
-        return res.status(404).json({ error: "Project not found" });
-      }
-
-      const partialSchema = insertProjectSchema.partial();
-      const parseResult = partialSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({
-          error: "Validation failed",
-          details: parseResult.error.issues,
-        });
-      }
-
-      const updatedProject = await storage.updateProject(id, parseResult.data);
-      res.json(updatedProject);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to update project" });
-    }
-  });
-
-  app.delete("/api/projects/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const deleted = await storage.deleteProject(id);
-      if (!deleted) {
-        return res.status(404).json({ error: "Project not found" });
-      }
-      res.status(204).send();
-    } catch (error) {
-      res.status(500).json({ error: "Failed to delete project" });
-    }
-  });
-
-  app.post("/api/projects/:id/check-rankings", async (req, res) => {
-    try {
       if (!SERPER_API_KEY) {
-        return res.status(500).json({ error: "Serper API key not configured" });
+        return res.status(500).json({
+          error: "Serper API key not configured",
+        });
       }
 
-      const { id } = req.params;
-      const project = await storage.getProject(id);
-      if (!project) {
-        return res.status(404).json({ error: "Project not found" });
+      const keywordList = keywords
+        .split("\n")
+        .map((k) => k.trim())
+        .filter((k) => k.length > 0);
+
+      if (keywordList.length === 0) {
+        return res.status(400).json({
+          error: "No valid keywords provided",
+        });
       }
 
-      const googleEngine = project.searchEngines.find((e) => e.id === "google");
-      const timeFrame = googleEngine?.timeFrame || "w";
-      
-      const countryMap: Record<string, string> = {
-        US: "United States",
-        GB: "United Kingdom",
-        CA: "Canada",
-        AU: "Australia",
-        DE: "Germany",
-        FR: "France",
-        ES: "Spain",
-        IT: "Italy",
-        NL: "Netherlands",
-        BR: "Brazil",
-        IN: "India",
-        JP: "Japan",
-        CN: "China",
-        KR: "South Korea",
-        SG: "Singapore",
-      };
-      
-      const location = countryMap[project.country] || project.country;
       const results: RankingResult[] = [];
 
-      for (const keyword of project.keywords) {
+      for (const keyword of keywordList) {
         try {
-          const serperResponse = await searchSerper(
-            keyword.text,
-            location,
-            project.country,
-            timeFrame
-          );
-
-          const organicResults = serperResponse.organic || [];
-          const topResults = organicResults.slice(0, 10).map((r) => ({
-            position: r.position,
-            title: r.title,
-            link: r.link,
-            snippet: r.snippet,
-          }));
-
-          const websitePosition = findPositionInResults(organicResults, project.websiteUrl);
-
-          const competitorPositions: Record<string, number | null> = {};
-          for (const competitor of project.competitors) {
-            competitorPositions[competitor.url] = findPositionInResults(
-              organicResults,
-              competitor.url
-            );
-          }
+          const searchResult = await searchSerper(keyword, timeFrame, country);
+          const result = findWebsitePosition(searchResult, websiteUrl);
 
           results.push({
-            keyword: keyword.text,
-            keywordId: keyword.id,
-            websitePosition,
-            competitorPositions,
-            topResults,
+            keyword,
+            websiteUrl,
+            position: result.position,
+            title: result.title,
+            snippet: result.snippet,
+            foundUrl: result.foundUrl,
+            timeFrame: timeFrame || "none",
             checkedAt: new Date().toISOString(),
           });
 
-          await new Promise((resolve) => setTimeout(resolve, 500));
-        } catch (keywordError) {
-          console.error(`Error checking keyword "${keyword.text}":`, keywordError);
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        } catch (error) {
+          console.error(`Error processing keyword "${keyword}":`, error);
           results.push({
-            keyword: keyword.text,
-            keywordId: keyword.id,
-            websitePosition: null,
-            competitorPositions: {},
-            topResults: [],
+            keyword,
+            websiteUrl,
+            position: null,
+            title: null,
+            snippet: null,
+            foundUrl: null,
+            timeFrame: timeFrame || "none",
             checkedAt: new Date().toISOString(),
           });
         }
       }
 
-      res.json({
-        projectId: id,
-        timeFrame,
-        results,
-        checkedAt: new Date().toISOString(),
-      });
+      return res.json(results);
     } catch (error) {
       console.error("Error checking rankings:", error);
-      res.status(500).json({ error: "Failed to check rankings" });
+      return res.status(500).json({
+        error: "Failed to check rankings",
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  });
+
+  app.get("/api/keywords", async (_req, res) => {
+    try {
+      const keywords = await storage.getSavedKeywords();
+      return res.json(keywords);
+    } catch (error) {
+      console.error("Error fetching keywords:", error);
+      return res.status(500).json({
+        error: "Failed to fetch keywords",
+      });
+    }
+  });
+
+  app.post("/api/keywords", async (req, res) => {
+    try {
+      const validationResult = insertSavedKeywordSchema.safeParse(req.body);
+      
+      if (!validationResult.success) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: validationResult.error.errors,
+        });
+      }
+
+      const saved = await storage.createSavedKeyword(validationResult.data);
+      return res.status(201).json(saved);
+    } catch (error) {
+      console.error("Error saving keyword:", error);
+      return res.status(500).json({
+        error: "Failed to save keyword",
+      });
+    }
+  });
+
+  app.delete("/api/keywords/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid keyword ID" });
+      }
+
+      const deleted = await storage.deleteSavedKeyword(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Keyword not found" });
+      }
+
+      return res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting keyword:", error);
+      return res.status(500).json({
+        error: "Failed to delete keyword",
+      });
+    }
+  });
+
+  app.get("/api/keywords/:id/history", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid keyword ID" });
+      }
+
+      const keyword = await storage.getSavedKeyword(id);
+      if (!keyword) {
+        return res.status(404).json({ error: "Keyword not found" });
+      }
+
+      const history = await storage.getRankingHistory(id);
+      return res.json({ keyword, history });
+    } catch (error) {
+      console.error("Error fetching history:", error);
+      return res.status(500).json({
+        error: "Failed to fetch history",
+      });
+    }
+  });
+
+  app.post("/api/keywords/:id/check", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid keyword ID" });
+      }
+
+      const keyword = await storage.getSavedKeyword(id);
+      if (!keyword) {
+        return res.status(404).json({ error: "Keyword not found" });
+      }
+
+      if (!SERPER_API_KEY) {
+        return res.status(500).json({
+          error: "Serper API key not configured",
+        });
+      }
+
+      const searchResult = await searchSerper(keyword.keyword, "none");
+      const result = findWebsitePosition(searchResult, keyword.websiteUrl);
+
+      const historyRecord = await storage.createRankingHistory({
+        keywordId: id,
+        position: result.position,
+        title: result.title,
+        snippet: result.snippet,
+        foundUrl: result.foundUrl,
+      });
+
+      return res.json({
+        keyword,
+        result: {
+          ...result,
+          checkedAt: historyRecord.checkedAt,
+        },
+      });
+    } catch (error) {
+      console.error("Error checking keyword:", error);
+      return res.status(500).json({
+        error: "Failed to check keyword",
+      });
     }
   });
 

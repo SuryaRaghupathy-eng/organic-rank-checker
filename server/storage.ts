@@ -1,120 +1,85 @@
-import {
-  type User,
-  type InsertUser,
-  type Project,
-  type InsertProject,
-  type Keyword,
-  type SearchEngine,
-  type Competitor,
+import { 
+  users, type User, type InsertUser,
+  savedKeywords, type SavedKeyword, type InsertSavedKeyword,
+  rankingHistory, type RankingHistory, type InsertRankingHistory
 } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-
-  getProjects(): Promise<Project[]>;
-  getProject(id: string): Promise<Project | undefined>;
-  createProject(project: InsertProject): Promise<Project>;
-  updateProject(id: string, project: Partial<InsertProject>): Promise<Project | undefined>;
-  deleteProject(id: string): Promise<boolean>;
+  
+  // Saved keywords CRUD
+  getSavedKeywords(): Promise<SavedKeyword[]>;
+  getSavedKeyword(id: number): Promise<SavedKeyword | undefined>;
+  createSavedKeyword(keyword: InsertSavedKeyword): Promise<SavedKeyword>;
+  deleteSavedKeyword(id: number): Promise<boolean>;
+  
+  // Ranking history CRUD
+  getRankingHistory(keywordId: number): Promise<RankingHistory[]>;
+  createRankingHistory(history: InsertRankingHistory): Promise<RankingHistory>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-  private projects: Map<string, Project>;
-
-  constructor() {
-    this.users = new Map();
-    this.projects = new Map();
-    
-    const sampleProject: Project = {
-      id: "demo-project",
-      name: "My Business Website",
-      websiteUrl: "https://mybusiness.com",
-      country: "US",
-      timezone: "America/New_York",
-      keywords: [
-        { id: "kw1", text: "local plumber services", category: "Services" },
-        { id: "kw2", text: "emergency plumbing repair", category: "Services" },
-        { id: "kw3", text: "water heater installation", category: "Products" },
-        { id: "kw4", text: "drain cleaning near me", category: "Local" },
-        { id: "kw5", text: "plumber reviews", category: "Brand" },
-        { id: "kw6", text: "24 hour plumber", category: "Services" },
-        { id: "kw7", text: "bathroom renovation contractor", category: "Services" },
-        { id: "kw8", text: "pipe repair service", category: "Services" },
-      ],
-      searchEngines: [
-        { id: "google", name: "Google", enabled: true, rankingType: "both" },
-      ],
-      competitors: [
-        { id: "comp1", url: "https://competitor1.com" },
-        { id: "comp2", url: "https://competitor2.com" },
-        { id: "comp3", url: "https://competitor3.com" },
-      ],
-      status: "active",
-    };
-    this.projects.set(sampleProject.id, sampleProject);
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
   }
 
-  async getProjects(): Promise<Project[]> {
-    return Array.from(this.projects.values());
+  // Saved keywords operations
+  async getSavedKeywords(): Promise<SavedKeyword[]> {
+    return await db.select().from(savedKeywords).orderBy(desc(savedKeywords.createdAt));
   }
 
-  async getProject(id: string): Promise<Project | undefined> {
-    return this.projects.get(id);
+  async getSavedKeyword(id: number): Promise<SavedKeyword | undefined> {
+    const [keyword] = await db.select().from(savedKeywords).where(eq(savedKeywords.id, id));
+    return keyword || undefined;
   }
 
-  async createProject(insertProject: InsertProject): Promise<Project> {
-    const id = randomUUID();
-    const project: Project = {
-      ...insertProject,
-      id,
-      keywords: insertProject.keywords || [],
-      searchEngines: insertProject.searchEngines || [],
-      competitors: insertProject.competitors || [],
-      status: insertProject.status || "draft",
-    };
-    this.projects.set(id, project);
-    return project;
+  async createSavedKeyword(keyword: InsertSavedKeyword): Promise<SavedKeyword> {
+    const [saved] = await db
+      .insert(savedKeywords)
+      .values(keyword)
+      .returning();
+    return saved;
   }
 
-  async updateProject(
-    id: string,
-    updates: Partial<InsertProject>
-  ): Promise<Project | undefined> {
-    const project = this.projects.get(id);
-    if (!project) return undefined;
-
-    const updatedProject: Project = {
-      ...project,
-      ...updates,
-    };
-    this.projects.set(id, updatedProject);
-    return updatedProject;
+  async deleteSavedKeyword(id: number): Promise<boolean> {
+    const result = await db.delete(savedKeywords).where(eq(savedKeywords.id, id)).returning();
+    return result.length > 0;
   }
 
-  async deleteProject(id: string): Promise<boolean> {
-    return this.projects.delete(id);
+  // Ranking history operations
+  async getRankingHistory(keywordId: number): Promise<RankingHistory[]> {
+    return await db
+      .select()
+      .from(rankingHistory)
+      .where(eq(rankingHistory.keywordId, keywordId))
+      .orderBy(desc(rankingHistory.checkedAt));
+  }
+
+  async createRankingHistory(history: InsertRankingHistory): Promise<RankingHistory> {
+    const [record] = await db
+      .insert(rankingHistory)
+      .values(history)
+      .returning();
+    return record;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

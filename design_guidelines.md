@@ -1,162 +1,134 @@
-# Design Guidelines: SEO Project Creation Dashboard
+# SEO Keyword Ranking Tracker - Design Guidelines
 
 ## Design Approach
 
-**System Selected:** Material Design with Linear-inspired refinement
-**Rationale:** This is a utility-focused, form-heavy productivity tool requiring clarity, efficiency, and professional polish. Material Design provides excellent patterns for complex forms and data input, while Linear's aesthetic adds modern refinement.
+**System:** Inspired by Linear and Stripe Dashboard for clean, data-focused interfaces
+**Philosophy:** Clarity, efficiency, and scannable data presentation. Every element serves a functional purpose.
 
-**Key Design Principles:**
-- Information clarity over visual flair
-- Progressive disclosure through multi-step wizard
-- Immediate feedback for all user actions
-- Scannable form layouts with clear hierarchy
+## Typography System
 
-## Typography
-
-**Font Family:** Inter (primary), JetBrains Mono (code/URLs)
-
+**Primary Font:** Inter (Google Fonts)
 **Hierarchy:**
-- Page Title: text-3xl font-semibold (36px)
-- Step Headers: text-xl font-semibold (24px)
-- Section Labels: text-sm font-medium uppercase tracking-wide (12px)
-- Form Labels: text-sm font-medium (14px)
-- Input Text: text-base (16px)
-- Helper Text: text-sm (14px, secondary opacity)
-- Button Text: text-sm font-medium (14px)
+- Page Headers: text-3xl font-semibold
+- Section Titles: text-xl font-medium
+- Table Headers: text-sm font-semibold uppercase tracking-wide
+- Body Text: text-base
+- Data Metrics: text-2xl font-bold (for position numbers)
+- Labels/Meta: text-sm
+- Small Text: text-xs
 
 ## Layout System
 
-**Spacing Units:** Tailwind 2, 4, 6, 8, 12 units
-- Component padding: p-6 to p-8
-- Section spacing: space-y-6 to space-y-8
-- Form field gaps: gap-4 to gap-6
-- Page margins: px-8 to px-12
+**Spacing Primitives:** Use Tailwind units of 2, 4, 6, 8, 12, and 16 for consistent rhythm
+**Container:** max-w-7xl mx-auto px-6
+**Vertical Spacing:** py-8 for main sections, py-6 for subsections
 
-**Container Structure:**
-- Max width: max-w-4xl for form content
-- Wizard centered: mx-auto with py-12
-- Two-column forms where appropriate: grid-cols-2 gap-6
+**Page Structure:**
+- Header: Fixed top navigation (h-16) with logo, main nav, user menu
+- Main Content: pt-24 to account for fixed header
+- Content Grid: Single column layout with max-w-5xl for forms, full-width for tables
 
-## Component Library
+## Core Components
 
-### Core UI Elements
+### Input Form Section
+- Card-based container with rounded-lg border
+- Two-column grid on desktop (grid-cols-2 gap-6), single column on mobile
+- Input fields: h-11 with consistent padding (px-4)
+- Labels: mb-2 block
+- Primary CTA button: h-11 px-8 rounded-md font-medium
+- Secondary actions: h-11 px-6 rounded-md font-medium (outlined variant)
 
-**Progress Indicator (Top):**
-- Horizontal stepper with 5 steps
-- Completed steps: filled circles with checkmarks
-- Current step: larger circle with pulse effect
-- Future steps: outlined circles
-- Connecting lines between steps
-- Step labels below circles
+### Comparison Toggle
+- Switch component (w-11 h-6 rounded-full) with smooth transition
+- Label positioned to the left with text-sm font-medium
+- Date range selector appears below when enabled (slide-down transition)
 
-**Input Fields:**
-- Height: h-11 for consistency
-- Border: 1px solid with rounded-lg
-- Focus state: 2px border with subtle shadow
-- Placeholder: reduced opacity
-- Icons: left-aligned within input (pl-10) for URL/search fields
-- Error state: border change with error message below
+### Results Dashboard
 
-**Multi-Input Components:**
-- Keyword tags: Chip-style removable tags with × button
-- Bulk textarea: min-h-32 with "Add" button below
-- Competitor inputs: Add/remove dynamic rows with icon buttons
+**Stats Cards Row:**
+- Grid of 3-4 cards (grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6)
+- Each card: p-6 rounded-lg border
+- Metric label: text-sm above
+- Large number: text-3xl font-bold
+- Trend indicator: text-sm with arrow icon (↑/↓)
 
-**Selection Controls:**
-- Checkboxes: Custom styled, 20px size
-- Radio groups: Horizontal layout for device type (Desktop/Mobile)
-- Search engine toggles: Card-style multi-select with logos
+**Rankings Table:**
+- Full-width responsive table with striped rows
+- Header: sticky top-16 with backdrop-blur
+- Columns: Keyword (w-1/4) | Website URL (w-1/4) | Current Position (w-1/6) | Previous Position (w-1/6) | Change (w-1/6)
+- Cell padding: px-6 py-4
+- Position badges: inline-flex items-center px-3 py-1 rounded-full text-sm font-medium
+- Change indicators: 
+  - Positive changes: "↑ +2" with success styling
+  - Negative changes: "↓ -3" with error styling
+  - No change: "—" neutral styling
 
-**Buttons:**
-- Primary: h-11 px-6 rounded-lg font-medium
-- Secondary: outlined variant
-- Text buttons: for "Skip" actions
-- Icon buttons: 40px × 40px for add/remove actions
+### Empty States
+- Centered content (py-16)
+- Icon (h-16 w-16) above message
+- Heading: text-lg font-medium
+- Description: text-sm max-w-sm mx-auto
+- CTA button below
 
-### Navigation
+### Loading States
+- Skeleton loaders for table rows (h-12 rounded animate-pulse)
+- Spinner for button states (h-5 w-5 animate-spin)
 
-**Wizard Navigation (Bottom):**
-- Fixed bottom bar or sticky component
-- "Back" button (left, secondary style)
-- "Next" button (right, primary style, prominent)
-- "Save Draft" link (center, text style)
-- Progress indicator (X of 5) near buttons
+## Navigation
 
-### Forms
+**Top Bar:**
+- Logo/Brand (left): text-xl font-bold
+- Main nav (center): flex gap-8 with text-sm font-medium links
+- Actions (right): "Add Keyword" button + user avatar dropdown
 
-**Step 1 - Project Details:**
-- Project name input (full width)
-- Website URL input with https:// prefix shown
-- Country/Location dropdown with search
-- Timezone selector
+## Icons
+**Library:** Heroicons via CDN
+**Usage:**
+- Search icon for keyword input
+- Calendar icon for date selectors
+- TrendingUp/TrendingDown for ranking changes
+- Plus icon for "Add Keyword" action
+- ChevronDown for dropdowns
+- ExternalLink for website URLs
 
-**Step 2 - Keywords:**
-- Bulk textarea for keyword entry (one per line)
-- Individual keyword input with "Add" button
-- Tag display area showing added keywords as removable chips
-- Keyword count indicator
-- Category/folder selector (dropdown)
+## Data Visualization Patterns
 
-**Step 3 - Search Engines:**
-- Grid of search engine cards (Google, Bing, Yahoo, etc.)
-- Checkbox selection within each card
-- Device type radio group per engine
-- Location settings toggle
+**Position Numbers:**
+- Display in circular badges (h-10 w-10 rounded-full flex items-center justify-center)
+- Top 3 positions: distinct styling
+- Positions 4-10: standard styling
+- Beyond 10: muted styling
 
-**Step 4 - Competitors:**
-- 3-5 competitor URL input fields
-- "Add competitor" button to expand more fields
-- Remove button per field
-- Helper text: "Track up to 10 competitors"
+**Change Indicators:**
+- Always prefix with arrow (↑↓)
+- Include +/- and number
+- Group visually with pill shape
 
-**Step 5 - Review:**
-- Summary cards showing all entered data
-- Edit buttons per section linking back to specific steps
-- Confirmation message
-- Final "Create Project" button (large, prominent)
+## Responsive Behavior
 
-### Data Displays
+**Desktop (lg:):** Full table view with all columns
+**Tablet (md:):** Compress URL column, stack stats in 2 columns
+**Mobile (base:):** 
+- Stack all stats vertically
+- Convert table to card-based list
+- Each ranking as individual card with all info stacked
 
-**Summary Cards:**
-- Bordered containers with rounded-lg
-- Section header with edit icon/button
-- Key-value pairs in two columns
-- Dividers between sections
+## Form Interactions
 
-### Overlays
+**Date Range Selector:**
+- Segmented control pattern (3 options: Current, Past Week, Past Month)
+- Active state clearly distinguished
+- Full width on mobile, auto-width on desktop
 
-**Validation Messages:**
-- Inline error text below fields (text-sm)
-- Toast notifications for successful actions (top-right)
-- Modal for unsaved changes warning (centered, backdrop blur)
+**Batch Keyword Entry:**
+- Textarea with h-32 minimum height
+- Placeholder: "Enter keywords (one per line)"
+- Character/line count below: text-xs
 
-## Animations
+## Information Density
 
-**Minimal, purposeful only:**
-- Step transitions: subtle slide fade (200ms)
-- Button hover: slight scale (1.02)
-- Focus states: border color transition (150ms)
-- Tag removal: fade out (200ms)
-- Progress bar: smooth width transition
+**Comfortable Spacing:** Prioritize scanability over density
+**Visual Hierarchy:** Clear distinction between primary metrics and supporting data
+**Progressive Disclosure:** Show summary first, expand for details on demand
 
-## Images
-
-**No hero image required** - This is a functional dashboard focused on form completion.
-
-**Icons Required:**
-- Search engine logos (Google, Bing, Yahoo) - use official brand icons
-- Form field icons (globe for URL, tag for keywords, users for competitors)
-- Check/cross marks for validation
-- Plus/minus icons for add/remove actions
-- Edit pencil icon for summary cards
-
-Use Heroicons for all UI icons except brand logos.
-
-## Page Structure
-
-1. **Header Bar** (h-16): Logo/app name left, help icon right
-2. **Progress Indicator** (py-8): Centered stepper
-3. **Main Form Area** (max-w-4xl mx-auto): Current step content
-4. **Navigation Footer** (h-20): Back/Next buttons with draft save option
-
-**Overall Layout:** Single-column wizard flow, desktop-optimized (min-width 768px), vertical rhythm maintained with consistent py-8 between major sections.
+This design creates a professional, efficient SEO tool that makes ranking data immediately actionable while maintaining visual clarity and ease of use.
